@@ -12,7 +12,7 @@ This repository is the web version in demo form: **300 of the most common French
 - **Case study:** [how and why it was built](docs/case-study.md)
 - **Privacy and support:** [privacy policy](docs/privacy.md) · [support](docs/support.md)
 
-**A 63-second introduction** (sound on; the film itself is made in code with Remotion):
+**Introduction**
 
 https://github.com/user-attachments/assets/f59f44ae-e003-41ec-bff2-95070c11ea76
 

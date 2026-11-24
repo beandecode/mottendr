@@ -11,7 +11,7 @@
 - **案例分析：** [为什么这样做、怎么做的](docs/case-study.md)（英文）
 - **隐私与支持：** [隐私政策](docs/privacy.md) · [支持](docs/support.md)（中英双语）
 
-**63 秒介绍视频**（有声音；视频本身用 Remotion 以代码制作）：
+**介绍视频**
 
 https://github.com/user-attachments/assets/f59f44ae-e003-41ec-bff2-95070c11ea76
 
