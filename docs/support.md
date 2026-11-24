@@ -6,7 +6,7 @@ Mottendr is a free app by Bowen. For a question, a bug report, or a mistake in a
 
 <https://github.com/beandecode/mottendr/issues>
 
-Helpful details: your iPhone model and iOS version, the app version (Settings → About, tap About to open it), what you did, and what you
+Helpful details: your iPhone model and iOS version, the app version (Settings → About), what you did, and what you
 expected. Please do not post personal information; the app never needs it.
 
 **Your data.** Your progress lives only on your device. Make a backup before you delete the app, change phones or

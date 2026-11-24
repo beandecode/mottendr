@@ -64,9 +64,9 @@ it still felt worse than the same app in Safari. It was capped at 60 Hz, and mai
 frames of animations. I could have kept patching, but it was never going to feel the way I wanted, so I went native.
 
 The hard part was making sure the two versions agreed. I had the web code write fixtures with the time zone, random
-source and clock all pinned, and the Swift port had to match them exactly, with no tolerances. The scheduling numbers now come out identical down to
-the bit, not just close. Somewhere along the
-way I also learned to treat key order as part of the data.
+source and clock all pinned, and the Swift port had to match them exactly, with no tolerances. The scheduling
+numbers now come out identical down to the bit, not just close. Somewhere along the way I also learned to treat key
+order as part of the data.
 
 ### Letting the writing step check its own work
 

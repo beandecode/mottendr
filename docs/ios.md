@@ -33,29 +33,20 @@ the backup format stayed as they were.
   database (word list, dictionary, FTS5 trigram search), so the two apps cannot disagree about content.
 - **User store.** The learner's data lives in SQLite with row-level, revision-checked saves; a daily snapshot and an
   undo for the last restore protect it.
-- **SwiftUI app.** Study card with the same flip and rise as the web app, ink-style headword, swipe-only rating with
-  tint and haptics, Today, Library (search, filters, batch actions), Dictionary (A to Z, search), entry page,
-  Activity (streak, heat map, forecast), settings, backup and reminders.
+- **SwiftUI app.** A study card rated by swipe, with haptics; Today, Library, Dictionary, entry pages, Activity,
+  settings, backup and reminders.
 
 ## How parity with the web app is proven
 
-The logic of the web version is the reference, and it is public in this repository. A test in the private repository
-runs it on fixed inputs (pinned time zone, random source, clock and a small synthetic word pack) and writes golden JSON
-files; the Swift package must reproduce every case, and the web tests fail if the logic changes without the files being
-regenerated, so the two sides cannot drift apart unnoticed. The parity suite is shown together with the native source.
-
-Results recorded during the port:
-
-- every fixture case matches; scheduler values are bit-identical to `ts-fsrs`;
-- on a Mac: word lookup 0 ms, slowest full-text search 6.9 ms.
+The web logic in this repository is the reference. A private test runs it on fixed inputs (pinned clock, time zone
+and random source) and writes golden JSON files that the Swift package must reproduce exactly; the web tests fail if
+the logic changes without regenerating them. Every case matches, and scheduler values are bit-identical to `ts-fsrs`.
 
 ## Content of the first release
 
-The app ships the 1,999 most frequent words of the word list (Lexique lemma rank 2,000 or better), each one rewritten
-and checked to a fixed definition of done and carrying an edition number. More words arrive with later updates. The
-web demo's 300 words are the first 300 of the same pack.
+The app ships the 1,999 most frequent words, each rewritten and checked. More words come with later updates. The web
+demo's 300 words are the first 300 of the same pack.
 
 ## Contact
 
-The native source can be shown in a walkthrough or shared read-only on request: see the profile of
-[Bowen](https://github.com/beandecode).
+To see the native source, contact [Bowen](https://github.com/beandecode).
