@@ -1,5 +1,9 @@
 # Building Mottendr
 
+https://github.com/user-attachments/assets/f59f44ae-e003-41ec-bff2-95070c11ea76
+
+<sub>A 63-second introduction to the app (sound on).</sub>
+
 I'm learning French, and over time I'd put together my own word list: around 3,400 words, each with its part of
 speech, gender, conjugation and often several senses. None of the flashcard apps I tried could hold that properly,
 and the ones with clever scheduling wouldn't tell me why a card came back when it did. So I started writing my own.

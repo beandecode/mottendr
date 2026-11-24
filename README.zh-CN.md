@@ -11,6 +11,10 @@
 - **案例分析：** [为什么这样做、怎么做的](docs/case-study.md)（英文）
 - **隐私与支持：** [隐私政策](docs/privacy.md) · [支持](docs/support.md)（中英双语）
 
+**63 秒介绍视频**（有声音；视频本身用 Remotion 以代码制作）：
+
+https://github.com/user-attachments/assets/f59f44ae-e003-41ec-bff2-95070c11ea76
+
 ![网页演示：今日、学习卡、词库、足迹](docs/images/hero.png)
 
 <sub>截图来自已载入示例进度的在线演示；深色主题：[今日](docs/images/today-dark.png)、[词库](docs/images/words-dark.png)、[足迹](docs/images/activity-dark.png)；[词典](docs/images/dictionary-light.png)。</sub>

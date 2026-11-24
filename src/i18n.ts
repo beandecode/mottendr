@@ -121,6 +121,10 @@ export const labels = {
     'Added from the built-in dictionary (rule extraction)',
   ],
   dictionaryLoading: ['词典加载中…', 'Loading the dictionary…'],
+  dictionaryFailed: [
+    '词典没能加载。请检查网络后重试。',
+    'The dictionary could not be loaded. Check the connection and retry.',
+  ],
   startupTime: ['本次启动用时', 'Startup time this session'],
   editHistory: ['修改记录', 'Edit history'],
   logEdit: ['修改', 'Edit'],

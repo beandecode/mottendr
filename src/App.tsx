@@ -60,7 +60,8 @@ export default function App() {
   // Coarse clock for the due badge and Today/Activity; Study runs its own one-second clock.
   const now = useNow(30_000);
   // The dictionary loads in the background once the app is up.
-  const dictionaryReady = useContent('dictionary');
+  const dictionary = useContent('dictionary');
+  const dictionaryReady = dictionary.status === 'ready';
   useEffect(() => subscribeOfflineStatus(setOfflineStatus), []);
   useEffect(() => {
     const updateAvailable = () => setUpdateReady(true);
@@ -101,7 +102,7 @@ export default function App() {
     });
     io.observe(heading);
     return () => io.disconnect();
-  }, [view, loaded, dictionaryReady]);
+  }, [view, loaded, dictionary.status]);
   const taskCandidates = useMemo(
     () => (state ? availableTasks(state, state.prefs.direction, scope) : []),
     [state, scope],
@@ -357,8 +358,19 @@ export default function App() {
                   }}
                 />
               )}
-              {view === 'dictionary' && !dictionaryReady && (
-                <Empty title={t('dictionaryLoading')} />
+              {view === 'dictionary' && dictionary.status === 'loading' && (
+                <div role="status">
+                  <Empty title={t('dictionaryLoading')} />
+                </div>
+              )}
+              {view === 'dictionary' && dictionary.status === 'failed' && (
+                <div role="alert">
+                  <Empty title={t('dictionaryFailed')}>
+                    <button className="primary-button" onClick={dictionary.retry}>
+                      {t('retry')}
+                    </button>
+                  </Empty>
+                </div>
               )}
               {view === 'dictionary' && dictionaryReady && (
                 <DictionaryPage
