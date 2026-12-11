@@ -13,7 +13,7 @@ export const labels = {
     'Export did not complete. Use View backup JSON to preserve your data.',
   ],
   generationReserved: ['自动添加 · 准备中', 'Automatic addition · Coming later'],
-  loadBuiltin: ['预览当前学习词库', 'Preview the current learning collection'],
+  loadBuiltin: ['预览高频 2000', 'Preview the top 2,000'],
   builtinHint: [
     '内置学习词库可直接学习；常用词条正逐个整理，缺失的内容暂时留空。已有的词会跳过。',
     'The built-in collection is ready to study. Common entries are being completed one by one; missing content stays empty for now. Existing entries are skipped.',
@@ -554,7 +554,9 @@ export function translator(mode: LanguageMode) {
 export const tagLabel = (tag: string, mode: LanguageMode) =>
   mode === 'enOnly'
     ? tag === 'word-list'
-      ? 'Current learning collection'
+      ? isDemo
+        ? 'Common words'
+        : 'Top 2,000'
       : tag === 'dictionary'
         ? 'Dictionary additions'
         : tag === 'user'
@@ -569,7 +571,7 @@ export const tagLabel = (tag: string, mode: LanguageMode) =>
                   : 'Top 2,000'
                 : tag
     : ({
-        'word-list': '当前学习词库',
+        'word-list': isDemo ? '高频词' : '高频 2000',
         dictionary: '词典新增',
         user: '自建词条',
         'top-500': '高频 500',
