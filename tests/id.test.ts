@@ -3,7 +3,7 @@ import { newId } from '../src/domain/id';
 import { blankEntry } from '../src/domain/lexicon';
 import { freshLearningState } from '../src/domain/builtin';
 import { beginSession, commitAnswer } from '../src/domain/learning';
-import { validateBackup } from '../src/domain/import-export';
+import { loadStoredState } from '../src/domain/migration';
 
 const webCrypto = globalThis.crypto;
 afterEach(() => vi.unstubAllGlobals());
@@ -37,7 +37,7 @@ describe('record IDs on LAN HTTP', () => {
     commitAnswer(state, state.session!.queue[0], newId(), at, 1200);
     expect(state.events).toHaveLength(1);
     expect(state.session!.completed).toBe(1);
-    expect(() => validateBackup(state)).not.toThrow();
+    expect(() => loadStoredState(state)).not.toThrow();
   });
   it('fails explicitly when no secure random generator exists', () => {
     vi.stubGlobal('crypto', {});

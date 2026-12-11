@@ -31,6 +31,10 @@ import {
   parseEntries,
   validateBackup,
 } from '../src/domain/import-export';
+import { backupText } from '../src/app/download';
+import { loadStoredState } from '../src/domain/migration';
+import { packEntries } from '../src/domain/pack';
+import { backupOf } from '../src/domain/user-data';
 import type { AppState, Entry, LearningEvent } from '../src/domain/types';
 
 const at = new Date('2026-10-04T14:00:00Z').getTime();
@@ -290,8 +294,8 @@ describe('IndexedDB transactional persistence', () => {
     const id = expose();
     review(id, 3);
     const saved = await db.save(state, null);
-    const loaded = await db.read();
-    expect(validateBackup(JSON.parse(JSON.stringify(loaded)))).toEqual(saved);
+    const loaded = loadStoredState(await db.read());
+    expect(validateBackup(JSON.parse(backupText(loaded)))).toEqual(saved);
   });
   it('rejects stale concurrent writes without changing persisted data', async () => {
     const name = `conflict-${crypto.randomUUID()}`,
@@ -359,10 +363,9 @@ describe('content import and backup boundaries', () => {
     expect(state.importBatches.at(-1)!.entryIds.length).toBe(1);
   });
   it('rejects corrupt, future-schema and invalid enum backups before mutation', () => {
+    const backup = backupOf(state, packEntries());
+    expect(() => validateBackup({ ...backup, schemaVersion: 4 })).toThrow('UNSUPPORTED_VERSION');
     for (const change of [
-      (d: AppState) => {
-        d.schemaVersion = 3 as 2;
-      },
       (d: AppState) => {
         d.tasks[0].card.due = Infinity;
       },
@@ -375,7 +378,7 @@ describe('content import and backup boundaries', () => {
     ]) {
       const draft = structuredClone(state);
       change(draft);
-      expect(() => validateBackup(draft)).toThrow();
+      expect(() => validateBackup(backupOf(draft, packEntries()))).toThrow('INVALID_FILE');
     }
   });
   it('merges nonconflicting entries without overwriting current learning', () => {
@@ -392,6 +395,6 @@ describe('content import and backup boundaries', () => {
     mergeBackup(state, incoming);
     expect(state.entries.length).toBe(31);
     expect(state.tasks[0]).toEqual(oldTask);
-    expect(() => validateBackup(state)).not.toThrow();
+    expect(() => loadStoredState(state)).not.toThrow();
   });
 });

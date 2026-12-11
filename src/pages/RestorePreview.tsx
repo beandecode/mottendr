@@ -1,6 +1,5 @@
 import type { AppState } from '../domain/types';
-import { needsLegacyUpgrade, replaceWithBackup } from '../domain/builtin';
-import { loadContent } from '../content/files';
+import { replaceWithBackup } from '../domain/builtin';
 import { mergeBackup } from '../domain/import-export';
 import { translator } from '../i18n';
 import type { Mutate } from '../app/types';
@@ -46,7 +45,6 @@ export default function RestorePreview({
           onClick={async () => {
             // The current data is kept in storage (Settings → export pre-restore backup), not
             // downloaded: on an iPhone home-screen app a download interrupts the restore.
-            if (needsLegacyUpgrade(data)) await loadContent('legacy-upgrade');
             if (await mutate((d) => replaceWithBackup(d, data), { backupAs: 'before-restore' }))
               replaced();
           }}

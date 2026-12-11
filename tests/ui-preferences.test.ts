@@ -2,81 +2,64 @@ import { describe, expect, it } from 'vitest';
 import { initialState } from '../src/domain/seed';
 import { beginSession, commitAnswer, promotePending } from '../src/domain/learning';
 import { preview } from '../src/scheduler';
-import { validateBackup } from '../src/domain/import-export';
+import { loadStoredState } from '../src/domain/migration';
 import { cardRegion, touchCapable } from '../src/platform/input';
 import { selectVoice, speechSource } from '../src/platform/speech';
 
-describe('display preferences and existing backups', () => {
-  it('accepts old backups without a font setting and preserves their learning state', () => {
+describe('display preferences and stored state', () => {
+  it('accepts stored state without a font setting and preserves their learning state', () => {
     const state = initialState();
     delete state.prefs.fontScale;
-    const restored = validateBackup(JSON.parse(JSON.stringify(state)));
+    const restored = loadStoredState(JSON.parse(JSON.stringify(state)));
     expect(restored.tasks).toEqual(state.tasks);
     expect(restored.prefs.fontScale ?? 1).toBe(1);
     state.prefs.fontScale = 1.5;
-    expect(validateBackup(JSON.parse(JSON.stringify(state))).prefs.fontScale).toBe(1.5);
+    expect(loadStoredState(JSON.parse(JSON.stringify(state))).prefs.fontScale).toBe(1.5);
   });
-  it('rejects malformed or unsupported font scales before import', () => {
+  it('rejects malformed or unsupported font scales on load', () => {
     for (const scale of [0, 0.84, 1.51, Infinity, null, '1.5']) {
       const state = initialState();
       Object.assign(state.prefs, { fontScale: scale });
-      expect(() => validateBackup(state)).toThrow();
+      expect(() => loadStoredState(state)).toThrow();
     }
   });
-  it('rebases legacy sizes once to the larger default without changing learning progress', () => {
-    for (const scale of [undefined, 0.85, 1, 1.5]) {
-      const state = initialState();
-      const at = Date.now();
-      beginSession(state, 'recognition', at);
-      const id = state.session!.queue[0];
-      commitAnswer(state, id, 'typography-exposure', at, 1000);
-      state.session!.queue = [];
-      promotePending(state, at + 60_001);
-      const outcomes = preview(
-        state.tasks.find((task) => task.id === id)!.card,
-        at + 60_001,
-        state.prefs.retention,
-      );
-      commitAnswer(state, id, 'typography-review', at + 60_001, 1500, 3, outcomes, at + 60_001);
-      delete state.prefs.typographyVersion;
-      state.prefs.fontScale = scale;
-      const restored = validateBackup(state);
-      expect(restored.prefs.fontScale).toBe(1);
-      expect(restored.prefs.typographyVersion).toBe(3);
-      expect(restored.tasks).toEqual(state.tasks);
-      expect(restored.events).toEqual(state.events);
-      expect(restored.session).toEqual(state.session);
-      expect(state.prefs.typographyVersion).toBeUndefined();
-      restored.prefs.fontScale = 1.3;
-      expect(validateBackup(restored).prefs.fontScale).toBe(1.3);
-    }
+  it('keeps the saved scale and learning progress when the typography marker is missing', () => {
+    const state = initialState();
+    const at = Date.now();
+    beginSession(state, 'recognition', at);
+    const id = state.session!.queue[0];
+    commitAnswer(state, id, 'typography-exposure', at, 1000);
+    state.session!.queue = [];
+    promotePending(state, at + 60_001);
+    const outcomes = preview(
+      state.tasks.find((task) => task.id === id)!.card,
+      at + 60_001,
+      state.prefs.retention,
+    );
+    commitAnswer(state, id, 'typography-review', at + 60_001, 1500, 3, outcomes, at + 60_001);
+    delete state.prefs.typographyVersion;
+    state.prefs.fontScale = 1.3;
+    const restored = loadStoredState(state);
+    expect(restored.prefs.fontScale).toBe(1.3);
+    expect(restored.prefs.typographyVersion).toBeUndefined();
+    expect(restored.tasks).toEqual(state.tasks);
+    expect(restored.events).toEqual(state.events);
+    expect(restored.session).toEqual(state.session);
   });
-  it('keeps v2 sizes the same on screen when 115% becomes the new 100%', () => {
-    for (const [before, after] of [
-      [undefined, 0.85],
-      [0.85, 0.85],
-      [1, 0.85],
-      [1.15, 1],
-      [1.3, 1.15],
-      [1.5, 1.3],
-    ] as const) {
+  it('preserves the scale and either accepted typography marker on load', () => {
+    for (const typographyVersion of [2, 3] as const) {
       const state = initialState();
-      beginSession(state, 'recognition', Date.now());
-      Object.assign(state.prefs, { typographyVersion: 2, fontScale: before });
-      const restored = validateBackup(JSON.parse(JSON.stringify(state)));
-      expect(restored.prefs.fontScale).toBe(after);
-      expect(restored.prefs.typographyVersion).toBe(3);
-      expect(restored.tasks).toEqual(state.tasks);
-      expect(restored.session).toEqual(state.session);
-      // Rebased once: loading the v3 state again keeps the size.
-      expect(validateBackup(restored).prefs.fontScale).toBe(after);
+      Object.assign(state.prefs, { typographyVersion, fontScale: 1.15 });
+      const restored = loadStoredState(JSON.parse(JSON.stringify(state)));
+      expect(restored.prefs.fontScale).toBe(1.15);
+      expect(restored.prefs.typographyVersion).toBe(typographyVersion);
     }
   });
   it('rejects unknown typography versions instead of resetting their size', () => {
     for (const version of [1, 4, null, '2', '3']) {
       const state = initialState();
       Object.assign(state.prefs, { typographyVersion: version });
-      expect(() => validateBackup(state)).toThrow();
+      expect(() => loadStoredState(state)).toThrow();
     }
   });
 });

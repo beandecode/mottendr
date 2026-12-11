@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { initialState } from '../src/domain/seed';
 import { beginSession, buildQueue, shuffled } from '../src/domain/learning';
 import { validateBackup } from '../src/domain/import-export';
+import { loadStoredState } from '../src/domain/migration';
+import { backupText } from '../src/app/download';
 import { autoSpeechEnabled } from '../src/domain/study-preferences';
 import {
   arrowDirection,
@@ -38,7 +40,7 @@ describe('new-word order and resumable sessions', () => {
     beginSession(s, 'recognition', Date.now());
     const queue = [...s.session!.queue];
     s.prefs.newWordOrder = 'list';
-    expect(validateBackup(JSON.parse(JSON.stringify(s))).session!.queue).toEqual(queue);
+    expect(validateBackup(JSON.parse(backupText(s))).session!.queue).toEqual(queue);
   });
   it('returns a permutation without mutating source arrays', () => {
     const source = [1, 2, 3, 4, 5];
@@ -73,7 +75,7 @@ describe('speech switches are independent', () => {
 describe('input defaults and compatibility', () => {
   it('uses device defaults for older backups without changing their learning records', () => {
     const s = initialState(),
-      restored = validateBackup(JSON.parse(JSON.stringify(s)));
+      restored = validateBackup(JSON.parse(backupText(s)));
     expect(cardControls(restored.prefs, true)).toEqual({
       swipe: true,
       grid: false,
@@ -89,7 +91,7 @@ describe('input defaults and compatibility', () => {
   it('preserves explicit controls, recovering a usable method when a partial override crosses platforms', () => {
     const s = initialState();
     Object.assign(s.prefs, { swipeEnabled: true, gridEnabled: false, buttonsEnabled: false });
-    const p = validateBackup(JSON.parse(JSON.stringify(s))).prefs;
+    const p = validateBackup(JSON.parse(backupText(s))).prefs;
     expect(cardControls(p, false)).toEqual({ swipe: true, grid: false, buttons: false });
     expect(cardControls({ ...p, swipeEnabled: false, gridEnabled: undefined }, true)).toEqual({
       swipe: false,
@@ -109,11 +111,11 @@ describe('input defaults and compatibility', () => {
     ]) {
       const s = initialState();
       Object.assign(s.prefs, { [key]: 'true' });
-      expect(() => validateBackup(s)).toThrow();
+      expect(() => loadStoredState(s)).toThrow('INVALID_FILE');
     }
     const s = initialState();
     Object.assign(s.prefs, { swipeEnabled: false, gridEnabled: false, buttonsEnabled: false });
-    expect(() => validateBackup(s)).toThrow();
+    expect(() => loadStoredState(s)).toThrow('INVALID_FILE');
   });
   it('maps every arrow to its direction, then uses the user rating mapping', () => {
     const map = [4, 2, 1, 3];

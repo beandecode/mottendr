@@ -8,6 +8,8 @@ import {
   frequencyJitter,
 } from '../src/domain/learning';
 import { validateBackup } from '../src/domain/import-export';
+import { loadStoredState } from '../src/domain/migration';
+import { backupText } from '../src/app/download';
 import { content } from '../src/content/files';
 import type { AppState, Entry } from '../src/domain/types';
 
@@ -94,19 +96,24 @@ describe('new-word order', () => {
     beginSession(state, 'recognition', at);
     expect(words(state, state.session!.queue)).toEqual(byFrequency(state, 3));
   });
-  it('converts the old shuffle switch in saved data and backups', () => {
+  it('preserves the selected order and display scale on load and restore', () => {
     const state = freshLearningState(at);
-    const on = { ...structuredClone(state), prefs: { ...state.prefs, shuffleNewWords: true } };
-    const restored = validateBackup(JSON.parse(JSON.stringify(on)));
-    expect(restored.prefs.newWordOrder).toBe('shuffle');
-    expect('shuffleNewWords' in restored.prefs).toBe(false);
-    const off = { ...structuredClone(state), prefs: { ...state.prefs, shuffleNewWords: false } };
-    const kept = validateBackup(JSON.parse(JSON.stringify(off)));
-    expect(kept.prefs.newWordOrder).toBeUndefined();
-    expect('shuffleNewWords' in kept.prefs).toBe(false);
-    state.prefs.newWordOrder = 'frequency';
-    expect(validateBackup(JSON.parse(JSON.stringify(state))).prefs.newWordOrder).toBe('frequency');
+    Object.assign(state.prefs, { newWordOrder: 'frequency', fontScale: 1.3, shuffleNewWords: true });
+    expect(loadStoredState(state).prefs).toEqual(state.prefs);
+    expect(validateBackup(JSON.parse(backupText(state))).prefs).toEqual(state.prefs);
+  });
+  it('uses list order when only the old shuffle switch is present', () => {
+    const state = freshLearningState(at);
+    const listQueue = buildQueue(state, 'recognition', at);
+    state.prefs.shuffleNewWords = true;
+    const loaded = loadStoredState(state);
+    expect(loaded.prefs.newWordOrder).toBeUndefined();
+    expect(loaded.prefs.shuffleNewWords).toBe(true);
+    expect(buildQueue(loaded, 'recognition', at)).toEqual(listQueue);
+  });
+  it('rejects unsupported new-word orders on load', () => {
+    const state = freshLearningState(at);
     Object.assign(state.prefs, { newWordOrder: 'alphabetical' });
-    expect(() => validateBackup(JSON.parse(JSON.stringify(state)))).toThrow();
+    expect(() => loadStoredState(state)).toThrow('INVALID_FILE');
   });
 });

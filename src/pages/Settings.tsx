@@ -10,7 +10,7 @@ import {
   Settings,
   Volume2,
 } from 'lucide-react';
-import type { AppState, LanguageMode, LegacyState, NewWordOrder } from '../domain/types';
+import type { AppState, LanguageMode, NewWordOrder } from '../domain/types';
 import { ensureTasks } from '../domain/learning';
 import { continuousOptions } from '../domain/study-preferences';
 import { FONT_SCALES } from '../domain/migration';
@@ -128,23 +128,8 @@ export default function SettingsPanel({
   const [showBackup, setShowBackup] = useState(false);
   const ready = performance.getEntriesByName('francais-ready')[0],
     startup = ready ? Math.round(ready.startTime) : undefined;
-  const [migrationBackup, setMigrationBackup] = useState<LegacyState | null>(null),
-    [contentBackup, setContentBackup] = useState<AppState | null>(null),
-    [storageBackup, setStorageBackup] = useState<AppState | LegacyState | null>(null),
-    [restoreBackup, setRestoreBackup] = useState<AppState | null>(null);
+  const [restoreBackup, setRestoreBackup] = useState<AppState | null>(null);
   useEffect(() => {
-    storage
-      .readMigrationBackup()
-      .then(setMigrationBackup)
-      .catch(() => {});
-    storage
-      .readContentBackup()
-      .then(setContentBackup)
-      .catch(() => {});
-    storage
-      .readStorageSplitBackup()
-      .then(setStorageBackup)
-      .catch(() => {});
     storage
       .readRestoreBackup()
       .then(setRestoreBackup)
@@ -525,45 +510,10 @@ export default function SettingsPanel({
           <Download size={16} />
           {t('backup')}
         </button>
-        {migrationBackup && (
-          <button
-            className="text-button"
-            onClick={() =>
-              download('francais-before-schema-2.json', JSON.stringify(migrationBackup, null, 2))
-            }
-          >
-            {t('migrationBackup')}
-          </button>
-        )}
-        {contentBackup && (
-          <button
-            className="text-button"
-            onClick={() =>
-              download(
-                'francais-before-content-update.json',
-                JSON.stringify(contentBackup, null, 2),
-              )
-            }
-          >
-            {p.mode === 'enOnly' ? 'Export pre-content-update backup' : '导出内容更新前备份'}
-          </button>
-        )}
-        {storageBackup && (
-          <button
-            className="text-button"
-            onClick={() =>
-              download('francais-before-storage-split.json', JSON.stringify(storageBackup, null, 2))
-            }
-          >
-            {p.mode === 'enOnly' ? 'Export pre-storage-upgrade backup' : '导出存储升级前备份'}
-          </button>
-        )}
         {restoreBackup && (
           <button
             className="text-button"
-            onClick={() =>
-              download('francais-before-restore.json', JSON.stringify(restoreBackup, null, 2))
-            }
+            onClick={() => download('francais-before-restore.json', backupText(restoreBackup))}
           >
             {p.mode === 'enOnly' ? 'Export pre-restore backup' : '导出恢复前备份'}
           </button>

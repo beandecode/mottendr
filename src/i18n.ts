@@ -37,7 +37,6 @@ export const labels = {
     'There are no available entries. Add entries or import the built-in collection.',
   ],
 
-  migrationBackup: ['导出升级前备份', 'Export pre-upgrade backup'],
   entryStructureError: [
     '请检查义项、变位或关联字段，至少填写一个当前语言的义项。',
     'Check senses, conjugations and links. Add at least one definition in the current language.',

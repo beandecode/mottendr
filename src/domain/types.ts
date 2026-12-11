@@ -201,14 +201,3 @@ export interface LegacyEntry {
   contentVersion: number;
   importBatchId?: string;
 }
-export type LegacyTask = Omit<Task, 'target'>;
-export type LegacyEvent = Omit<LearningEvent, 'before' | 'after'> & {
-  before: LegacyTask;
-  after: LegacyTask;
-};
-export type LegacyState = Omit<AppState, 'schemaVersion' | 'entries' | 'tasks' | 'events'> & {
-  schemaVersion: 1;
-  entries: LegacyEntry[];
-  tasks: LegacyTask[];
-  events: LegacyEvent[];
-};

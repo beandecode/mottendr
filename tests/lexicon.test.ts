@@ -1,99 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import 'fake-indexeddb/auto';
 import { initialState } from '../src/domain/seed';
 import { legacyEntries } from '../src/domain/legacy-samples';
-import { migrateState } from '../src/domain/migration';
-import { beginSession, commitAnswer, ensureTasks, availableTasks } from '../src/domain/learning';
+import { ensureTasks, availableTasks } from '../src/domain/learning';
 import { newSense, relatedEntries, shortDefinition } from '../src/domain/lexicon';
 import { validateEntry, validateLinks } from '../src/domain/validation';
 import { parseEntries, exportTsv, commitImport, validateBackup } from '../src/domain/import-export';
-import { IndexedDbStorage } from '../src/platform/storage';
-import type { LegacyState, Entry, VerbProfile } from '../src/domain/types';
+import { loadStoredState } from '../src/domain/migration';
+import type { Entry, VerbProfile } from '../src/domain/types';
 import { verbGroupText } from '../src/domain/verb-group';
 const at = 1791115200000;
-function legacy() {
-  const s = initialState(at);
-  s.entries = s.entries.slice(0, 24);
-  s.tasks = s.tasks.filter((t) => s.entries.some((e) => e.id === t.entryId));
-  beginSession(s, 'recognition', at);
-  commitAnswer(s, s.session!.queue[0], 'old-exposure', at, 100);
-  const raw = JSON.parse(JSON.stringify(s));
-  raw.schemaVersion = 1;
-  raw.entries = legacyEntries(at);
-  for (const t of raw.tasks) delete t.target;
-  for (const e of raw.events) {
-    delete e.before.target;
-    delete e.after.target;
-  }
-  raw.entries[0].note = '保留旧笔记';
-  raw.entries[0].noteLanguage = 'zh';
-  raw.entries[0].favorite = true;
-  return raw as LegacyState;
-}
 const by = (entries: Entry[], word: string) => entries.find((e) => e.word === word)!;
 describe('lexical schema and migration', () => {
-  it('preserves legacy IDs, schedules, events, sessions and notes on migration', () => {
-    const old = legacy(),
-      next = migrateState(old);
-    expect(next.schemaVersion).toBe(2);
-    expect(next.entries.length).toBe(24);
-    expect(next.session).toEqual(old.session);
-    expect(next.prefs).toEqual(old.prefs);
-    expect(next.events[0]).toEqual({
-      ...old.events[0],
-      before: { ...old.events[0].before, target: { kind: 'entry' } },
-      after: { ...old.events[0].after, target: { kind: 'entry' } },
+  it('rejects a schema-1 backup file as unsupported', () => {
+    const file = JSON.stringify({
+      ...initialState(at),
+      schemaVersion: 1,
+      entries: legacyEntries(at),
+      tasks: [],
     });
-    expect(next.tasks[0]).toEqual({ ...old.tasks[0], target: { kind: 'entry' } });
-    expect(next.entries[0].localizedNotes.zh).toBe('保留旧笔记');
-    expect(next.entries[0].favorite).toBe(true);
-    expect(old.schemaVersion).toBe(1);
+    expect(() => validateBackup(JSON.parse(file))).toThrow('UNSUPPORTED_VERSION');
   });
-  it('enriches unchanged starter data while preserving user edits and progress', () => {
-    const old = legacy();
-    old.entries[1].zh.short = '用户自己的解释';
-    old.entries[1].contentVersion = 4;
-    const next = migrateState(old, true);
-    expect(next.entries.length).toBe(30);
-    expect(next.entries[1].groups[0].senses[0].definitions.zh.short).toBe('用户自己的解释');
-    expect(next.entries[1].contentVersion).toBe(4);
-    expect(by(next.entries, 'livre').groups[0].senses).toHaveLength(2);
-    expect(next.tasks[0].card).toEqual(old.tasks[0].card);
-    expect(next.entries[0].favorite).toBe(true);
-  });
-  it('uses existing user base verbs when adding related starter entries', () => {
-    const old = legacy(),
-      appeler = structuredClone(old.entries[7]);
-    appeler.id = 'user-appeler';
-    appeler.word = 'appeler';
-    appeler.pos = 'verb';
-    appeler.sourceStatus = 'user';
-    old.entries.push(appeler);
-    const next = migrateState(old, true);
-    expect(by(next.entries, 's’appeler').relations[0].targetId).toBe('user-appeler');
-    expect(() => validateBackup(next)).not.toThrow();
-  });
-  it('keeps a pre-migration snapshot in the same storage transaction', async () => {
-    const old = legacy(),
-      name = `migration-${crypto.randomUUID()}`;
-    await new Promise<void>((resolve, reject) => {
-      const r = indexedDB.open(name, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('state');
-      r.onerror = () => reject(r.error);
-      r.onsuccess = () => {
-        const db = r.result,
-          tx = db.transaction('state', 'readwrite');
-        tx.objectStore('state').put(old, 'current');
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-      };
-    });
-    const db = new IndexedDbStorage(name);
-    const saved = await db.save(migrateState(old, true), old.revision);
-    expect(await db.readMigrationBackup()).toEqual(old);
-    expect(await db.read()).toEqual(saved);
+  it('rejects a schema-2 whole-state backup file as unsupported', () => {
+    const file = JSON.stringify(initialState(at));
+    expect(() => validateBackup(JSON.parse(file))).toThrow('UNSUPPORTED_VERSION');
   });
   it('adds meanings without new memory tasks, but gives pronominal entries separate tasks', () => {
     const s = initialState(at),
@@ -167,7 +96,7 @@ describe('lexical schema and migration', () => {
       expect(by(empty.entries, 's’appeler').relations[0].targetId).toBe(
         by(empty.entries, 'appeler').id,
       );
-      expect(() => validateBackup(empty)).not.toThrow();
+      expect(() => loadStoredState(empty)).not.toThrow();
     }
   });
   it('maps links to existing words on a partial content import', () => {
@@ -221,7 +150,7 @@ describe('lexical schema and migration', () => {
       id: 'future-sense',
       target: { kind: 'sense', senseId: e.groups[0].senses[0].id },
     });
-    expect(() => validateBackup(s)).not.toThrow();
+    expect(() => loadStoredState(s)).not.toThrow();
     expect(availableTasks(s, 'recognition').map((t) => t.id)).not.toContain('future-sense');
   });
 });

@@ -294,7 +294,7 @@ export default function AddTools({
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     rows={5}
-                    placeholder={'{"schemaVersion":2,...}'}
+                    placeholder={'{"schemaVersion":3,...}'}
                   />
                 </label>
                 <button

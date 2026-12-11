@@ -12,9 +12,15 @@ import {
 import { mergeBackup } from '../src/domain/import-export';
 import { diffState } from '../src/domain/changes';
 import { applyOperation } from '../src/domain/mutation';
-import { migrateState } from '../src/domain/migration';
+import { loadStoredState } from '../src/domain/migration';
 import { packEntries } from '../src/domain/pack';
-import { ConflictError, IndexedDbStorage } from '../src/platform/storage';
+import {
+  ConflictError,
+  dumpLocalDatabase,
+  IndexedDbStorage,
+  LOCAL_DB_NAME,
+  PortableStorage,
+} from '../src/platform/storage';
 import type { AppState } from '../src/domain/types';
 
 // These tests write the whole collection to IndexedDB. Alone they take about 2 s, but in a full
@@ -43,7 +49,10 @@ const legacyDb = (name: string, value: unknown) =>
       };
     };
   });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('change detection', () => {
   it('lists changed and appended records and asks for a rewrite when a list is reordered', () => {
@@ -110,20 +119,16 @@ describe('operations on immer drafts', () => {
 });
 
 describe('split IndexedDB storage', () => {
-  it('moves the single-record layout into separate stores and keeps the old record', async () => {
-    const name = `split-${crypto.randomUUID()}`,
-      old = { ...started(), revision: 7 };
-    await legacyDb(name, old);
-    const db = new IndexedDbStorage(name);
-    expect(await db.read()).toEqual(old);
-    expect(db.needsFullSave).toBe(true);
-    const saved = await db.save(old, 7);
-    expect(saved.revision).toBe(8);
-    expect(db.needsFullSave).toBe(false);
-    expect(await db.readStorageSplitBackup()).toEqual(old);
-    const reopened = new IndexedDbStorage(name);
-    expect(await reopened.read()).toEqual(saved);
-    expect(reopened.needsFullSave).toBe(false);
+  it('rejects a single-record database at startup and preserves it for raw export', async () => {
+    const old = { schemaVersion: 1, revision: 7 };
+    await legacyDb(LOCAL_DB_NAME, old);
+    vi.stubGlobal('location', { protocol: 'file:' });
+    await expect(new PortableStorage().read()).rejects.toThrow('UNSUPPORTED_STORAGE_LAYOUT');
+    const db = new IndexedDbStorage(LOCAL_DB_NAME);
+    await expect(db.save(fresh(), null)).rejects.toThrow('UNSUPPORTED_STORAGE_LAYOUT');
+    const raw = JSON.parse(await dumpLocalDatabase());
+    expect(raw.stores.state).toEqual([{ key: 'current', value: old }]);
+    expect(raw.stores.meta).toEqual([]);
   });
   it('writes only the changed records and reads back the same state', async () => {
     const db = new IndexedDbStorage(`incremental-${crypto.randomUUID()}`);
@@ -161,17 +166,6 @@ describe('split IndexedDB storage', () => {
     await expect(b.save(second.next, saved.revision, second.changes)).rejects.toBeInstanceOf(
       ConflictError,
     );
-  });
-  it('keeps the previous complete state when a content upgrade raises the collection version', async () => {
-    const db = new IndexedDbStorage(`content-${crypto.randomUUID()}`);
-    const old = fresh();
-    old.installedCollections![0].version = 2;
-    const saved = await db.save(old, null);
-    const result = applyOperation(saved, (d) => {
-      d.installedCollections![0].version = 3;
-    })!;
-    await db.save(result.next, saved.revision, result.changes);
-    expect(await db.readContentBackup()).toEqual(saved);
   });
 });
 
@@ -226,10 +220,9 @@ describe('layered storage of built-in entries', () => {
     expect(await count(name)).toMatchObject({ contentPatches: 1, annotations: 1, userEntries: 1 });
     expect(await new IndexedDbStorage(name).read()).toEqual(state);
   });
-  it('migrates realistic old data: only real edits are kept, collection tags are dropped', async () => {
-    const name = `old-${crypto.randomUUID()}`;
-    const old = { ...fresh(), revision: 3 };
-    // What 0.6.x stored: collection tags, metadata bumped by earlier content upgrades.
+  it('strips collection tags from schema 2 and stores only real edits', async () => {
+    const name = `schema-2-${crypto.randomUUID()}`;
+    const old = fresh();
     old.entries.forEach((e) => {
       e.tags = ['word-list'];
       e.updatedAt = at;
@@ -238,52 +231,38 @@ describe('layered storage of built-in entries', () => {
     old.entries[0].groups[0].senses[0].definitions.zh.short = '我的释义';
     old.entries[1].favorite = true;
     old.entries.push({ ...structuredClone(old.entries[2]), id: 'dict:abc', tags: ['dictionary'] });
-    await legacyDb(name, old);
     const db = new IndexedDbStorage(name);
-    const loaded = migrateState(await db.read(), true);
+    const loaded = loadStoredState(old);
     expect(loaded.entries.every((e) => e.tags.length === 0)).toBe(true);
-    const saved = await db.save(loaded, 3);
+    const saved = await db.save(loaded, null);
     expect(await count(name)).toMatchObject({ contentPatches: 1, annotations: 1, userEntries: 1 });
     expect(saved.entries[0].groups[0].senses[0].definitions.zh.short).toBe('我的释义');
     expect(saved.entries[0].contentVersion).toBe(old.entries[0].contentVersion);
     // Unedited entries now follow the built-in pack, including its metadata.
     expect(saved.entries[5]).toEqual(packEntries().get(saved.entries[5].id));
     expect(await new IndexedDbStorage(name).read()).toEqual(saved);
-    expect(await db.readStorageSplitBackup()).toEqual(old);
   });
-  it('converts the 0.7 pre-release layout with one record per entry', async () => {
-    const name = `pre-${crypto.randomUUID()}`,
-      state = { ...started(), revision: 4 };
+  it('rejects a pre-release database missing entryOrder and preserves its raw records', async () => {
+    const name = `pre-${crypto.randomUUID()}`;
+    const meta = { schemaVersion: 2, revision: 4 };
+    const entry = { id: 'old-entry', seq: 0, value: fresh().entries[0] };
     await new Promise<void>((resolve, reject) => {
       const r = indexedDB.open(name, 2);
       r.onupgradeneeded = () => {
-        r.result.createObjectStore('state');
-        r.result.createObjectStore('meta');
-        for (const n of ['entries', 'tasks', 'events'])
-          r.result.createObjectStore(n, { keyPath: 'id' });
+        r.result.createObjectStore('meta').put(meta, 'current');
+        r.result.createObjectStore('entries', { keyPath: 'id' }).put(entry);
       };
       r.onerror = () => reject(r.error);
       r.onsuccess = () => {
-        const tx = r.result.transaction(['meta', 'entries', 'tasks', 'events'], 'readwrite');
-        const { entries, tasks, events, ...meta } = state;
-        tx.objectStore('meta').put(meta, 'current');
-        for (const [n, list] of [
-          ['entries', entries],
-          ['tasks', tasks],
-          ['events', events],
-        ] as const)
-          list.forEach((v, seq) => tx.objectStore(n).put({ id: v.id, seq, value: v }));
-        tx.oncomplete = () => {
-          r.result.close();
-          resolve();
-        };
+        r.result.close();
+        resolve();
       };
     });
     const db = new IndexedDbStorage(name);
-    expect(await db.read()).toEqual(state);
-    expect(db.needsFullSave).toBe(true);
-    const saved = await db.save(state, 4);
-    expect((await count(name)).entries).toBe(0);
-    expect(await new IndexedDbStorage(name).read()).toEqual(saved);
+    await expect(db.read()).rejects.toThrow('UNSUPPORTED_STORAGE_LAYOUT');
+    await expect(db.save(fresh(), null)).rejects.toThrow('UNSUPPORTED_STORAGE_LAYOUT');
+    const raw = JSON.parse(await dumpLocalDatabase(name));
+    expect(raw.stores.meta).toEqual([{ key: 'current', value: meta }]);
+    expect(raw.stores.entries).toEqual([{ key: entry.id, value: entry }]);
   });
 });

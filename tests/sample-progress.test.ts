@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initialState } from '../src/domain/seed';
 import { addSampleProgress } from '../src/domain/sample-progress';
 import { dailyCounts, stats } from '../src/domain/learning';
-import { validateBackup } from '../src/domain/import-export';
+import { loadStoredState } from '../src/domain/migration';
 
 // The demo's "sample progress" replays a month of study through the real session functions.
 const now = new Date('2026-11-15T12:00:00Z').getTime();
@@ -33,6 +33,6 @@ describe('sample progress', () => {
   });
   it('produces a state the backup validator accepts', () => {
     const state = history();
-    expect(() => validateBackup(JSON.parse(JSON.stringify(state)))).not.toThrow();
+    expect(() => loadStoredState(JSON.parse(JSON.stringify(state)))).not.toThrow();
   });
 });

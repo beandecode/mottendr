@@ -1,5 +1,4 @@
 import wordList from '../../content/demo/word-list.json';
-import legacyUpgrade from '../../content/demo/legacy-upgrade.json';
 import dictionary from '../../content/demo/dictionary.json';
 import type { ContentFiles } from './files';
 
@@ -9,7 +8,6 @@ import type { ContentFiles } from './files';
 export function contentFiles(): ContentFiles {
   return {
     'word-list': wordList as unknown as ContentFiles['word-list'],
-    'legacy-upgrade': legacyUpgrade as unknown as ContentFiles['legacy-upgrade'],
     dictionary: dictionary as unknown as ContentFiles['dictionary'],
   };
 }

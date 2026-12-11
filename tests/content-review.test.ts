@@ -4,7 +4,7 @@ import { freshLearningState } from '../src/domain/builtin';
 import { packEntries } from '../src/domain/pack';
 import { reviewPatches, splitEntry } from '../src/domain/layers';
 import { applyOperation } from '../src/domain/mutation';
-import { migrateState } from '../src/domain/migration';
+import { loadStoredState, migrateState } from '../src/domain/migration';
 import { backupOf, resolveReview, stateFromBackup } from '../src/domain/user-data';
 import { IndexedDbStorage } from '../src/platform/storage';
 import type { AppState, Entry } from '../src/domain/types';
@@ -110,7 +110,7 @@ describe('content review through storage and backups', () => {
     const backup = JSON.parse(JSON.stringify(backupOf(state, packA)));
     expect(JSON.stringify(backup).length).toBeLessThan(JSON.stringify(state).length / 5);
     expect(backup.contentPatches).toHaveLength(1);
-    expect(migrateState(backup)).toEqual(migrateState(structuredClone(state)));
+    expect(migrateState(backup)).toEqual(loadStoredState(state));
     const packB = newerPack((e) => (e.groups[0].senses[0].definitions.zh.short = '学习；学到'));
     const restored = stateFromBackup(backup, packB);
     expect(short(restored.entries[i])).toBe('学；学会；得知');

@@ -27,12 +27,6 @@ export interface WordListFile {
     senses: Record<string, string[]>;
   };
 }
-// Patches for data saved by older versions; only needed while upgrading such data.
-export interface LegacyUpgradeFile {
-  enrichment: { version: number; changes: unknown[] };
-  definitions: { version: number; changes: unknown[] };
-  verbs: { version: number; changes: unknown[] };
-}
 export interface DictionaryFile {
   records: unknown[];
   manifest: {
@@ -51,7 +45,6 @@ export interface DictionaryFile {
 }
 export interface ContentFiles {
   'word-list': WordListFile;
-  'legacy-upgrade': LegacyUpgradeFile;
   dictionary: DictionaryFile;
 }
 export type ContentName = keyof ContentFiles;

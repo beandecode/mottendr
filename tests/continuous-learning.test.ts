@@ -14,6 +14,8 @@ import {
 } from '../src/domain/learning';
 import { continuousOptions } from '../src/domain/study-preferences';
 import { validateBackup } from '../src/domain/import-export';
+import { loadStoredState } from '../src/domain/migration';
+import { backupText } from '../src/app/download';
 import { preview } from '../src/scheduler';
 import type { AppState } from '../src/domain/types';
 
@@ -126,7 +128,7 @@ describe('continuous learning admission and scheduling', () => {
     beginSession(state, 'recognition', at + 10_000);
     expect(state.session!.queue).toEqual([]);
     expect(state.session!.pending).toEqual([id]);
-    const restored = validateBackup(JSON.parse(JSON.stringify(state)));
+    const restored = validateBackup(JSON.parse(backupText(state)));
     expect(restored.session).toEqual(state.session);
     expect(restored.prefs).toEqual(state.prefs);
     expect(restored.events).toEqual(state.events);
@@ -211,7 +213,7 @@ describe('continuous learning preferences and compatibility', () => {
     delete state.prefs.activeTaskLimit;
     delete state.prefs.refillLimit;
     const old = structuredClone(state),
-      restored = validateBackup(state);
+      restored = validateBackup(JSON.parse(backupText(state)));
     expect(continuousOptions(restored.prefs)).toEqual({
       enabled: false,
       activeLimit: 6,
@@ -226,12 +228,12 @@ describe('continuous learning preferences and compatibility', () => {
       for (const value of [0, 201, 1.5, null, '6', Infinity]) {
         const bad = structuredClone(state);
         Object.assign(bad.prefs, { [key]: value });
-        expect(() => validateBackup(bad)).toThrow();
+        expect(() => loadStoredState(bad)).toThrow('INVALID_FILE');
       }
     Object.assign(state.prefs, { continuousLearning: 'true' });
-    expect(() => validateBackup(state)).toThrow();
+    expect(() => loadStoredState(state)).toThrow('INVALID_FILE');
     Object.assign(state.prefs, { continuousLearning: true, activeTaskLimit: 1, refillLimit: 200 });
-    expect(validateBackup(state).prefs.refillLimit).toBe(200);
+    expect(validateBackup(JSON.parse(backupText(state))).prefs.refillLimit).toBe(200);
     beginSession(state, 'recognition', at);
     expect(state.session!.queue).toHaveLength(1);
   });

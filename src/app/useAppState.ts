@@ -3,12 +3,10 @@ import type { AppState } from '../domain/types';
 import {
   freshLearningState,
   installCurrentCollection,
-  needsLegacyUpgrade,
   upgradeCurrentCollection,
 } from '../domain/builtin';
 import { loadContent } from '../content/files';
-import { validateBackup } from '../domain/import-export';
-import { migrateState, TYPOGRAPHY_VERSION } from '../domain/migration';
+import { loadStoredState } from '../domain/migration';
 import { applyOperation, freezeState } from '../domain/mutation';
 import { ConflictError, PortableStorage } from '../platform/storage';
 import type { Label } from '../i18n';
@@ -29,26 +27,18 @@ async function step<T>(name: string, run: () => T | Promise<T>): Promise<T> {
 }
 function initialize() {
   return (initialization ??= (async () => {
-    // The built-in pack is needed to read stored data; old data also needs the upgrade file.
+    // The built-in pack is needed to read stored data.
     await step('word-list', () => loadContent('word-list'));
     const existing = await step('read', () => storage.read());
     if (existing) {
-      const next = await step('migrate', () => migrateState(existing, true));
-      if (needsLegacyUpgrade(next))
-        await step('legacy-upgrade', () => loadContent('legacy-upgrade'));
+      const next = await step('migrate', () => loadStoredState(existing));
       const installed = await step('install', () => installCurrentCollection(next)),
         upgraded = await step('upgrade', () => upgradeCurrentCollection(next));
-      if (
-        upgraded ||
-        existing.schemaVersion === 1 ||
-        existing.prefs.typographyVersion !== TYPOGRAPHY_VERSION ||
-        installed ||
-        storage.needsFullSave
-      ) {
+      if (upgraded || installed || storage.needsFullSave) {
         try {
           return await step('save', () => storage.save(next, existing.revision));
         } catch (e) {
-          if (e instanceof ConflictError) return validateBackup(await storage.read());
+          if (e instanceof ConflictError) return loadStoredState(await storage.read());
           throw e;
         }
       }
@@ -57,7 +47,7 @@ function initialize() {
     try {
       return await storage.save(freshLearningState(), null);
     } catch (e) {
-      if (e instanceof ConflictError) return validateBackup(await storage.read());
+      if (e instanceof ConflictError) return loadStoredState(await storage.read());
       throw e;
     }
   })());
@@ -103,7 +93,7 @@ export function useAppState() {
           .read()
           .then((s) => {
             if (alive && s) {
-              const current = validateBackup(s);
+              const current = loadStoredState(s);
               stateRef.current = freezeState(current);
               setState(current);
               setNotice('conflict');
@@ -149,7 +139,7 @@ export function useAppState() {
       if (e instanceof ConflictError) {
         const s = await storage.read();
         if (s) {
-          const current = validateBackup(s);
+          const current = loadStoredState(s);
           stateRef.current = freezeState(current);
           setState(current);
         }
